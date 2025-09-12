@@ -1,0 +1,1538 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HealthAI — Dashboard (SPA)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --sidebar-bg: linear-gradient(180deg,#0f7ea6,#0bb48f);
+      --page-bg:#f6fbff;
+      --card-bg: #ffffff;
+      --muted:#6b7280;
+      --accent:#06b6d4;
+      --success:#10b981;
+      --glass: rgba(2,6,23,0.03);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      color-scheme: light;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--page-bg);height:100vh;display:flex;align-items:stretch}
+    /* Sidebar */
+    .sidebar{width:260px;padding:28px 20px;background:var(--sidebar-bg);color:white;display:flex;flex-direction:column;gap:18px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:44px;height:44px;border-radius:10px;background:white;color:#0b7285;display:grid;place-items:center;font-weight:800}
+    .app-title{font-size:18px;font-weight:700}
+    .app-sub{font-size:12px;opacity:0.9}
+    nav{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+    .nav-item{display:flex;flex-direction:column;padding:10px 12px;border-radius:10px;cursor:pointer;color:white;opacity:0.95}
+    .nav-item .label{font-weight:600}
+    .nav-item .desc{font-size:12px;opacity:0.85}
+    .nav-item.active{background:rgba(255,255,255,0.12);box-shadow:0 6px 18px rgba(2,6,23,0.2)}
+    .status-box{margin-top:auto;padding:12px;border-radius:10px;background:rgba(255,255,255,0.06);font-size:13px}
+    .status-line{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+    /* Main area */
+    .main{flex:1;padding:28px;overflow:auto}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+    .full{grid-column:1 / -1}
+    .card{background:var(--card-bg);border-radius:12px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,0.06);border:1px solid rgba(10,10,10,0.03)}
+    h2{margin:0 0 8px;font-size:18px}
+    p.muted{color:var(--muted);margin:0;font-size:13px}
+    /* Chat */
+    .chat-window{display:flex;flex-direction:column;height:420px}
+    .messages{flex:1;padding:12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+    .bubble{max-width:78%;padding:8px 12px;border-radius:12px;line-height:1.3}
+    .bubble.bot{background:#f1f5f9;align-self:flex-start;color:#0b1820}
+    .bubble.user{background:linear-gradient(90deg,#06b6d4,#4ade80);align-self:flex-end;color:#002927}
+    .bubble.loading{background:#f8fafc;align-self:flex-start;color:#6b7280;font-style:italic}
+    .chat-controls{display:flex;gap:8px;margin-top:10px}
+    input[type=text]{flex:1;padding:10px;border-radius:10px;border:1px solid #e6eef6;background:white}
+    button.btn{background:linear-gradient(90deg,#06b6d4,#4ade80);border:none;padding:10px 12px;border-radius:10px;color:#003833;font-weight:700;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(13,30,33,0.06);padding:8px 10px;border-radius:10px;cursor:pointer}
+    button:disabled{opacity:0.5;cursor:not-allowed}
+    /* Upload */
+    .upload-area{border:2px dashed #e6eef6;padding:14px;border-radius:10px;text-align:center}
+    /* Hospital list */
+    .hospital-list{display:flex;flex-direction:column;gap:10px;max-height:400px;overflow:auto;margin-top:10px}
+    .hospital{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:10px;background:#f8fafc;border:1px solid #edf2f7}
+    .rating{font-weight:700;color:var(--success)}
+    .hospital-actions{display:flex;gap:6px;margin-top:6px}
+    .hospital-actions a{font-size:12px;padding:4px 8px;border-radius:6px;text-decoration:none;background:#e0f2fe;color:#0c4a6e}
+    .hospital-actions a:hover{background:#0ea5e9;color:white}
+    /* reminders */
+    .rem-list{display:flex;flex-direction:column;gap:8px;max-height:200px;overflow:auto;margin-top:10px}
+    .rem-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:#fff;border:1px solid #eef2ff}
+    .profile-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+    .pill{background:#f1f7f4;padding:8px 10px;border-radius:999px;border:1px solid #e6f5ee;color:#064a3b}
+    /* recent activity */
+    .activity-list{display:flex;flex-direction:column;gap:8px;max-height:200px;overflow:auto}
+    .activity-item{padding:10px;border-radius:8px;background:#fff;border:1px solid #f1f5f9;font-size:13px}
+    .location-info{background:#ecfdf5;border:1px solid #d1fae5;color:#065f46;padding:8px 12px;border-radius:8px;margin:8px 0;font-size:13px}
+    @media (max-width:980px){
+      .grid{grid-template-columns:1fr;align-items:start}
+      .sidebar{display:none}
+    }
+  </style>
+</head>
+<body>
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">❤</div>
+      <div>
+        <div class="app-title">HealthAI</div>
+        <div class="app-sub">Your Health Companion</div>
+      </div>
+    </div>
+
+    <nav aria-label="Main navigation">
+      <div class="nav-item active" data-view="dashboard">
+        <div class="label">Dashboard</div>
+        <div class="desc">Health overview</div>
+      </div>
+      <div class="nav-item" data-view="ai-chat">
+        <div class="label">AI Chat</div>
+        <div class="desc">Symptom checker & diet advice</div>
+      </div>
+      <div class="nav-item" data-view="upload">
+        <div class="label">Upload Reports</div>
+        <div class="desc">Upload health reports</div>
+      </div>
+      <div class="nav-item" data-view="hospitals">
+        <div class="label">Find Hospitals</div>
+        <div class="desc">Find nearby healthcare</div>
+      </div>
+      <div class="nav-item" data-view="reminders">
+        <div class="label">Medicine Reminder</div>
+        <div class="desc">Set medication alerts</div>
+      </div>
+      <div class="nav-item" data-view="profile">
+        <div class="label">Profile</div>
+        <div class="desc">Manage your health profile</div>
+      </div>
+    </nav>
+
+    <div class="status-box" aria-hidden>
+      <div class="status-line">
+        <div><strong>Status</strong></div>
+        <div class="pill">Good</div>
+      </div>
+      <div class="status-line">
+        <div><strong>Alerts</strong></div>
+        <div style="color:#f59e0b;font-weight:700">2 New</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="main">
+    <!-- Views are inserted here and toggled -->
+    <!-- DASHBOARD VIEW -->
+    <section id="view-dashboard" class="card full">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2>Health Overview</h2>
+          <p class="muted">A quick snapshot of your health activity, recent uploads, and insights.</p>
+        </div>
+        <div>
+          <button class="ghost" id="btn-enable-alerts">Enable Local Alerts</button>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;display:grid;grid-template-columns:260px 1fr;gap:18px;">
+        <div style="background:#f7fffb;border-radius:10px;padding:12px;">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="background:white;padding:12px;border-radius:8px;border:1px solid #eef7f4">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div><strong>Health Reports</strong><div class="muted" style="font-size:12px">Uploaded documents</div></div>
+                <div id="report-count" style="background:#e6f9f3;color:#036756;padding:6px 10px;border-radius:999px">0</div>
+              </div>
+            </div>
+
+            <div style="background:white;padding:12px;border-radius:8px;border:1px solid #f1f7ff">
+              <div><strong>Health Status</strong></div>
+              <div class="muted" style="font-size:13px">Overall assessment</div>
+              <div style="margin-top:8px"><span class="pill">Setup Needed</span></div>
+            </div>
+
+            <div style="background:white;padding:12px;border-radius:8px;border:1px solid #fef6ff">
+              <div><strong>Profile</strong></div>
+              <div class="muted" style="font-size:13px">Setup completion</div>
+              <div style="margin-top:8px"><span style="background:#f8f0ff;padding:6px 10px;border-radius:999px;color:#6b21a8;border:1px solid #f3e8ff">Incomplete</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="card" style="padding:14px">
+            <h2 style="font-size:16px;margin-bottom:8px">Recent Activity</h2>
+            <div class="activity-list" id="activityList">
+              <div class="muted">No recent activity. Start by uploading a health report or chatting with AI.</div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:14px;display:flex;gap:12px;align-items:center;justify-content:space-between">
+            <div>
+              <h2 style="font-size:16px;margin-bottom:6px">Health Insights</h2>
+              <p class="muted">Personalized trends and care suggestions will appear here.</p>
+            </div>
+            <div style="min-width:220px;text-align:right">
+              <div style="background:#ecfdf5;padding:12px;border-radius:8px;border:1px solid #d1fae5;color:#065f46">Great Progress!<div class="muted" style="font-size:12px">You've been monitoring your health</div></div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:14px">
+            <h2 style="font-size:16px;margin-bottom:6px">Quick Actions</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" data-open="ai-chat">AI Health Chat</button>
+              <button class="btn" data-open="upload">Upload Report</button>
+              <button class="btn" data-open="hospitals">Find Hospitals</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI CHAT VIEW -->
+    <section id="view-ai-chat" class="card" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2>AI Chat</h2>
+          <p class="muted">Ask about symptoms, prevention, diet, and more.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div style="display:flex;gap:4px;align-items:center">
+            <label class="muted" style="font-size:13px">Language:</label>
+            <select id="languageSelect" style="padding:4px 8px;border-radius:6px;border:1px solid #e5e7eb;font-size:12px">
+              <option value="en">English</option>
+              <option value="hi">हिंदी (Hindi)</option>
+              <option value="bn">বাংলা (Bengali)</option>
+              <option value="te">తెలుగు (Telugu)</option>
+              <option value="mr">मराठी (Marathi)</option>
+              <option value="ta">தமிழ் (Tamil)</option>
+              <option value="gu">ગુજરાતી (Gujarati)</option>
+              <option value="kn">ಕನ್ನಡ (Kannada)</option>
+              <option value="ml">മലയാളം (Malayalam)</option>
+              <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+              <option value="or">ଓଡ଼ିଆ (Odia)</option>
+              <option value="as">অসমীয়া (Assamese)</option>
+            </select>
+          </div>
+          <label class="muted" style="font-size:13px">Voice:</label>
+          <button class="ghost" id="ttsToggle">TTS On</button>
+          <button class="ghost" id="clearChat">Clear</button>
+        </div>
+      </div>
+
+      <div class="chat-window" style="margin-top:12px">
+        <div class="messages" id="chatMessages" role="log" aria-live="polite"></div>
+
+        <div class="chat-controls">
+          <input id="chatInput" type="text" placeholder="Describe your symptom or health question...">
+          <button class="btn" id="sendChat">Send</button>
+          <button class="ghost" id="voiceRecBtn">🎤</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- UPLOAD VIEW -->
+    <section id="view-upload" class="card" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2>Upload Reports</h2>
+          <p class="muted">Upload PDF / image / JSON lab reports for automated analysis (demo).</p>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:14px;align-items:flex-start">
+        <div style="flex:1">
+          <div class="upload-area">
+            <div style="margin-bottom:10px">Drag & drop or select a file</div>
+            <input id="fileInput" type="file" accept=".pdf,.txt,.json,image/*" style="display:block;margin:auto">
+            <div id="filePreview" class="muted" style="margin-top:10px">No file selected</div>
+            <div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
+              <button class="btn" id="analyzeBtn2">Analyze</button>
+              <button class="ghost" id="clearFile">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="flex:1">
+          <div class="card" style="padding:12px">
+            <h2 style="font-size:15px">Analysis & Suggestions</h2>
+            <div id="analysisOutput" style="margin-top:8px;font-size:14px" class="muted">
+              Upload a report to see key indicators, preventive actions, and dietary suggestions.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOSPITALS VIEW -->
+    <section id="view-hospitals" class="card" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2>Find Hospitals & Pharmacy</h2>
+          <p class="muted">Find nearby hospitals with Google Maps integration and order medicines from Apollo Pharmacy.</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="findNearbyBtn">📍 Find Nearby</button>
+          <button class="btn" style="background:linear-gradient(90deg,#ff6b6b,#ee5a24)" id="pharmacyBtn">💊 Apollo Pharmacy</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+        <input id="issueInput" type="text" placeholder="e.g. respiratory, cardiac, emergency" style="padding:10px;border-radius:10px;border:1px solid #e6eef6;flex:1">
+        <button class="btn" id="searchHospBtn">Search Hospitals</button>
+      </div>
+
+      <!-- Location Status -->
+      <div id="locationStatus" style="margin-top:8px;padding:10px;border-radius:8px;background:#f0f9ff;border:1px solid #bae6fd;display:none">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span>📍</span>
+          <span id="locationText">Getting your location...</span>
+        </div>
+      </div>
+
+      <div class="hospital-list" id="hospitalList" style="margin-top:12px">
+        <div class="muted">Search for hospitals or click "Find Nearby" to see hospitals near you.</div>
+      </div>
+    </section>
+
+    <!-- REMINDERS VIEW -->
+    <section id="view-reminders" class="card" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2>Medicine Reminder</h2>
+          <p class="muted">Schedule medicines. Notifications will be shown (allow notifications).</p>
+        </div>
+        <div><button class="ghost" id="requestNotif">Enable Notifications</button></div>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <input id="medName" type="text" placeholder="Medicine name" style="padding:10px;border-radius:10px;border:1px solid #e6eef6;flex:1">
+        <input id="medTime" type="time" style="padding:10px;border-radius:10px;border:1px solid #e6eef6">
+        <button class="btn" id="addRemBtn">Add</button>
+      </div>
+
+      <div class="rem-list" id="remList" style="margin-top:12px">
+        <div class="muted">No reminders set</div>
+      </div>
+    </section>
+
+    <!-- PROFILE VIEW -->
+    <section id="view-profile" class="card" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2>Profile</h2>
+          <p class="muted">Manage your personal & health information (saved locally in this demo).</p>
+        </div>
+        <div><button class="btn" id="editProfileBtn">Edit</button></div>
+      </div>
+
+      <div class="profile-row" style="margin-top:12px">
+        <div style="flex:1">
+          <div><strong>Name</strong><div class="muted" id="profName">John Doe</div></div>
+          <div style="margin-top:8px"><strong>Age</strong><div class="muted" id="profAge">28</div></div>
+          <div style="margin-top:8px"><strong>Blood Group</strong><div class="muted" id="profBlood">O+</div></div>
+        </div>
+
+        <div style="flex:1">
+          <div><strong>Conditions</strong><div class="muted" id="profCond">Diabetes, Hypertension</div></div>
+          <div style="margin-top:8px"><strong>Email</strong><div class="muted" id="profEmail">john.doe@example.com</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- EDIT PROFILE MODAL (simple) -->
+  <div id="profileModal" style="position:fixed;inset:0;background:rgba(2,6,23,0.5);display:none;align-items:center;justify-content:center">
+    <div style="background:white;padding:18px;border-radius:12px;width:420px">
+      <h3 style="margin:0 0 8px">Edit Profile</h3>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <input id="mName" placeholder="Full name" style="padding:8px;border-radius:8px;border:1px solid #e6eef6">
+        <input id="mAge" type="number" placeholder="Age" style="padding:8px;border-radius:8px;border:1px solid #e6eef6">
+        <input id="mBlood" placeholder="Blood group" style="padding:8px;border-radius:8px;border:1px solid #e6eef6">
+        <input id="mCond" placeholder="Known conditions (comma)" style="padding:8px;border-radius:8px;border:1px solid #e6eef6">
+        <input id="mEmail" placeholder="Email" style="padding:8px;border-radius:8px;border:1px solid #e6eef6">
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+          <button class="ghost" id="cancelProfile">Cancel</button>
+          <button class="btn" id="saveProfile">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ------------------------------
+   Gemini API Integration
+   ------------------------------ */
+class GeminiChatbot {
+  constructor() {
+    this.apiKey = 'AIzaSyBUGjIk6jrbusCeb_N--_CziuiYJwWCxxo'; // Pre-configured API key
+    this.conversationHistory = [];
+    this.baseURL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent';
+    this.fallbackURL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent';
+    this.currentLanguage = 'en';
+    
+    // Indian language mappings
+    this.languageNames = {
+      'en': 'English',
+      'hi': 'Hindi (हिंदी)',
+      'bn': 'Bengali (বাংলা)', 
+      'te': 'Telugu (తెలుగు)',
+      'mr': 'Marathi (मराठी)',
+      'ta': 'Tamil (தமிழ்)',
+      'gu': 'Gujarati (ગુજરાતી)',
+      'kn': 'Kannada (ಕನ್ನಡ)',
+      'ml': 'Malayalam (മലയാളം)',
+      'pa': 'Punjabi (ਪੰਜਾਬੀ)',
+      'or': 'Odia (ଓଡ଼ିଆ)',
+      'as': 'Assamese (অসমীয়া)'
+    };
+    
+    // Initialize with system prompt for health chatbot context
+    this.updateSystemPrompt();
+  }
+
+  setApiKey(key) {
+    // API key is pre-configured, this method is kept for compatibility
+    console.log('API key is pre-configured and cannot be changed');
+  }
+
+  setLanguage(languageCode) {
+    this.currentLanguage = languageCode;
+    this.updateSystemPrompt();
+  }
+
+  updateSystemPrompt() {
+    const langName = this.languageNames[this.currentLanguage];
+    const isEnglish = this.currentLanguage === 'en';
+    
+    this.systemPrompt = {
+      role: 'model',
+      parts: [{
+        text: isEnglish ? 
+          `Hello! I'm HealthAI, your health information assistant. I provide general health information and wellness guidance.
+
+I can help with:
+- General health questions
+- Nutrition and diet information  
+- Exercise recommendations
+- Wellness tips
+
+Important: I provide information only, not medical diagnosis. For serious health concerns, please consult healthcare professionals.
+
+How can I help you today?` :
+          `Hello! I'm HealthAI, your health information assistant. I will communicate with you in ${langName}.
+
+IMPORTANT: Please respond ONLY in ${langName}. Do not use English or any other language.
+
+I can help with:
+- General health questions (स्वास्थ्य प्रश्न)
+- Nutrition and diet information (पोषण और आहार)
+- Exercise recommendations (व्यायाम सुझाव)
+- Wellness tips (कल्याण सुझाव)
+
+Important: I provide information only, not medical diagnosis. For serious health concerns, please consult healthcare professionals.
+
+How can I help you today? (आज मैं आपकी कैसे सहायता कर सकता हूं?)`
+      }]
+    };
+  }
+
+  async testConnection() {
+    try {
+      const response = await this.generateResponse('Hello HealthAI, can you introduce yourself and tell me how you can help with my health questions?', false);
+      return { success: true, message: 'HealthAI is ready to assist you!' };
+    } catch (error) {
+      return { success: false, message: error.message };
+    }
+  }
+
+  async generateResponse(userMessage, includeProfile = true) {
+    if (!this.apiKey) {
+      throw new Error('API key not configured. Please add your Gemini API key.');
+    }
+
+    // Add user context for better health responses
+    let contextualMessage = userMessage;
+    
+    if (includeProfile) {
+      const profile = JSON.parse(localStorage.getItem('healthProfile') || '{}');
+      const profileContext = `User Profile: Age ${profile.age || 'Unknown'}, Blood Group ${profile.blood || 'Unknown'}, Conditions: ${profile.conditions || 'None specified'}. `;
+      
+      const langName = this.languageNames[this.currentLanguage];
+      const isEnglish = this.currentLanguage === 'en';
+      
+      if (isEnglish) {
+        contextualMessage = `You are HealthAI, a helpful health information assistant.
+
+${profileContext}
+
+User's Question: ${userMessage}
+
+Please provide helpful, accurate health information. For serious symptoms, recommend consulting healthcare professionals. Keep responses clear and informative.`;
+      } else {
+        contextualMessage = `You are HealthAI, a helpful health information assistant.
+
+${profileContext}
+
+User's Question: ${userMessage}
+
+CRITICAL INSTRUCTION: You MUST respond ONLY in ${langName}. Do not use English or any other language in your response.
+
+Please provide helpful, accurate health information in ${langName}. For serious symptoms, recommend consulting healthcare professionals. Keep responses clear and informative in ${langName}.`;
+      }
+    }
+
+    // Add conversation history for context
+    const messages = [];
+    
+    // Add system prompt if this is the first message or history is empty
+    if (this.conversationHistory.length === 0) {
+      messages.push(this.systemPrompt);
+    }
+    
+    // Add recent conversation history for context
+    messages.push(
+      ...this.conversationHistory.slice(-6), // Keep last 3 exchanges for context
+      {
+        role: 'user',
+        parts: [{ text: contextualMessage }]
+      }
+    );
+
+    const requestBody = {
+      contents: messages,
+      generationConfig: {
+        temperature: 0.7,
+        topP: 0.8,
+        maxOutputTokens: 1024,
+      },
+      safetySettings: [
+        {
+          category: "HARM_CATEGORY_HATE_SPEECH",
+          threshold: "BLOCK_MEDIUM_AND_ABOVE"
+        },
+        {
+          category: "HARM_CATEGORY_DANGEROUS_CONTENT", 
+          threshold: "BLOCK_MEDIUM_AND_ABOVE"
+        },
+        {
+          category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+          threshold: "BLOCK_MEDIUM_AND_ABOVE"
+        },
+        {
+          category: "HARM_CATEGORY_HARASSMENT",
+          threshold: "BLOCK_MEDIUM_AND_ABOVE"
+        }
+      ]
+    };
+
+    try {
+      // Validate API key format
+      if (!this.apiKey || this.apiKey.length < 30) {
+        throw new Error('Invalid API key. Please check your Gemini API key format.');
+      }
+
+      let response;
+      let url = this.baseURL;
+      
+      // Try primary endpoint first
+      try {
+        response = await fetch(`${url}?key=${this.apiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(requestBody)
+        });
+        
+        if (!response.ok && response.status === 404) {
+          throw new Error('Primary endpoint failed, trying fallback');
+        }
+      } catch (primaryError) {
+        url = this.fallbackURL;
+        response = await fetch(`${url}?key=${this.apiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(requestBody)
+        });
+      }
+
+      console.log('Response status:', response.status);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        
+        // Provide more specific error messages
+        if (response.status === 400) {
+          throw new Error('Request format issue - please try rephrasing your question');
+        } else if (response.status === 403) {
+          throw new Error('Access denied - service temporarily unavailable');
+        } else if (response.status === 404) {
+          throw new Error('Service not found - please try again later');
+        } else {
+          throw new Error('Service temporarily unavailable - please try again');
+        }
+      }
+
+      const data = await response.json();
+      
+      if (!data.candidates || !data.candidates[0] || !data.candidates[0].content) {
+        throw new Error('No response generated. Please try rephrasing your question.');
+      }
+
+      const botResponse = data.candidates[0].content.parts[0].text;
+
+      // Update conversation history
+      this.conversationHistory.push(
+        { role: 'user', parts: [{ text: userMessage }] },
+        { role: 'model', parts: [{ text: botResponse }] }
+      );
+
+      // Keep history manageable
+      if (this.conversationHistory.length > 12) {
+        this.conversationHistory = this.conversationHistory.slice(-12);
+      }
+
+      return botResponse;
+
+    } catch (error) {
+      // Provide fallback response for common health questions
+      if (userMessage.toLowerCase().includes('hello') || userMessage.toLowerCase().includes('hi')) {
+        return "Hello! I'm HealthAI, your health information assistant. I'm currently experiencing some connectivity issues, but I'm here to help with general health questions. Please try asking your question again.";
+      } else if (userMessage.toLowerCase().includes('symptom')) {
+        return "I'm currently experiencing connectivity issues. For any symptoms you're experiencing, I recommend:\n\n• Rest and stay hydrated\n• Monitor your symptoms\n• Consult a healthcare professional if symptoms persist or worsen\n• Seek immediate medical attention for severe symptoms\n\nPlease try your question again in a moment.";
+      } else {
+        return "I'm currently experiencing some technical difficulties connecting to my knowledge base. Please try your question again in a moment. For urgent health concerns, please consult a healthcare professional immediately.";
+      }
+    }
+  }
+
+  clearHistory() {
+    this.conversationHistory = [];
+  }
+}
+
+/* ------------------------------
+   Basic SPA navigation handling
+   ------------------------------ */
+const navItems = document.querySelectorAll('.nav-item');
+const views = document.querySelectorAll('section[id^="view-"]');
+
+function showView(name){
+  views.forEach(v => v.style.display = v.id === 'view-' + name ? '' : 'none');
+  navItems.forEach(n => {
+    if(n.dataset.view === name) n.classList.add('active'); else n.classList.remove('active');
+  });
+  // small UX: focus first input in view if exists
+  setTimeout(()=> {
+    const input = document.querySelector(`#view-${name} input[type=text], #view-${name} input[type=time], #view-${name} textarea`);
+    if(input) input.focus();
+  },100);
+}
+navItems.forEach(it => it.addEventListener('click', () => showView(it.dataset.view)));
+
+// quick action buttons on dashboard
+document.querySelectorAll('[data-open]').forEach(btn => {
+  btn.addEventListener('click', () => showView(btn.dataset.open));
+});
+
+/* ------------------------------
+   Activity log (simple)
+   ------------------------------ */
+const activityList = document.getElementById('activityList');
+function pushActivity(text){
+  const item = document.createElement('div');
+  item.className = 'activity-item';
+  item.textContent = `${new Date().toLocaleString()}: ${text}`;
+  // prepend
+  activityList.prepend(item);
+  // keep limited
+  const items = activityList.querySelectorAll('.activity-item');
+  if(items.length > 20) items[items.length-1].remove();
+}
+
+/* ------------------------------
+   Text-to-Speech & Speech-to-text
+   ------------------------------ */
+let ttsEnabled = true;
+const ttsBtn = document.getElementById('ttsToggle');
+const speak = (text) => {
+  if(!ttsEnabled) return;
+  try{
+    const ut = new SpeechSynthesisUtterance(text);
+    
+    // Set language based on current selection
+    const langMap = {
+      'en': 'en-US',
+      'hi': 'hi-IN',
+      'bn': 'bn-IN', 
+      'te': 'te-IN',
+      'mr': 'mr-IN',
+      'ta': 'ta-IN',
+      'gu': 'gu-IN',
+      'kn': 'kn-IN',
+      'ml': 'ml-IN',
+      'pa': 'pa-IN',
+      'or': 'or-IN',
+      'as': 'as-IN'
+    };
+    
+    ut.lang = langMap[geminiBot.currentLanguage] || 'en-US';
+    speechSynthesis.cancel();
+    speechSynthesis.speak(ut);
+  }catch(e){console.warn('TTS error', e)}
+};
+ttsBtn?.addEventListener('click', () => {
+  ttsEnabled = !ttsEnabled;
+  ttsBtn.textContent = ttsEnabled ? 'TTS On' : 'TTS Off';
+});
+
+/* ------------------------------
+   Gemini API UI Controls
+   ------------------------------ */
+const geminiBot = new GeminiChatbot();
+const languageSelect = document.getElementById('languageSelect');
+
+// Initialize language support
+updateChatPlaceholder('en'); // Set initial placeholder
+
+// Language selector event listener
+languageSelect?.addEventListener('change', (e) => {
+  const selectedLang = e.target.value;
+  geminiBot.setLanguage(selectedLang);
+  
+  // Update chat input placeholder
+  updateChatPlaceholder(selectedLang);
+  
+  // Clear chat history when language changes to avoid confusion
+  geminiBot.clearHistory();
+  
+  // Add system message about language change
+  const langName = geminiBot.languageNames[selectedLang];
+  if (selectedLang === 'en') {
+    addChatBubble(`Language changed to ${langName}. You can now ask health questions in English.`, 'bot');
+  } else {
+    addChatBubble(`भाषा ${langName} में बदल गई है। अब आप अपनी भाषा में स्वास्थ्य प्रश्न पूछ सकते हैं।`, 'bot');
+  }
+});
+
+function updateChatPlaceholder(langCode) {
+  const chatInput = document.getElementById('chatInput');
+  const placeholders = {
+    'en': 'Describe your symptom or health question...',
+    'hi': 'अपने लक्षण या स्वास्थ्य प्रश्न का वर्णन करें...',
+    'bn': 'আপনার উপসর্গ বা স্বাস্থ্য প্রশ্ন বর্ণনা করুন...',
+    'te': 'మీ లక్షణం లేదా ఆరోగ్య ప్రశ్నను వివరించండి...',
+    'mr': 'तुमचे लक्षण किंवा आरोग्य प्रश्नाचे वर्णन करा...',
+    'ta': 'உங்கள் அறிகுறி அல்லது சுகாதார கேள்வியை விவரிக்கவும்...',
+    'gu': 'તમારા લક્ષણ અથવા આરોગ્ય પ્રશ્નનું વર્ણન કરો...',
+    'kn': 'ನಿಮ್ಮ ಲಕ್ಷಣ ಅಥವಾ ಆರೋಗ್ಯ ಪ್ರಶ್ನೆಯನ್ನು ವಿವರಿಸಿ...',
+    'ml': 'നിങ്ങളുടെ ലക്ഷണം അല്ലെങ്കിൽ ആരോഗ്യ ചോദ്യം വിവരിക്കുക...',
+    'pa': 'ਆਪਣੇ ਲੱਛਣ ਜਾਂ ਸਿਹਤ ਸਵਾਲ ਦਾ ਵਰਣਨ ਕਰੋ...',
+    'or': 'ଆପଣଙ୍କର ଲକ୍ଷଣ କିମ୍ବା ସ୍ୱାସ୍ଥ୍ୟ ପ୍ରଶ୍ନ ବର୍ଣ୍ଣନା କରନ୍ତୁ...',
+    'as': 'আপোনাৰ লক্ষণ বা স্বাস্থ্য প্ৰশ্নৰ বৰ্ণনা দিয়ক...'
+  };
+  
+  if (chatInput) {
+    chatInput.placeholder = placeholders[langCode] || placeholders['en'];
+  }
+}
+
+// API is pre-configured, no UI controls needed
+
+/* ------------------------------
+   Enhanced Chatbot with Gemini
+   ------------------------------ */
+const chatMessages = document.getElementById('chatMessages');
+const chatInput = document.getElementById('chatInput');
+const sendChatBtn = document.getElementById('sendChat');
+const voiceRecBtn = document.getElementById('voiceRecBtn');
+
+// Show multilingual welcome message
+setTimeout(() => {
+  const welcomeMsg = 'Welcome to HealthAI! 🌍 I can communicate in multiple Indian languages. Select your preferred language from the dropdown above.\n\nस्वागत है! मैं कई भारतीय भाषाओं में बात कर सकता हूं। ऊपर से अपनी पसंदीदा भाषा चुनें।';
+  addChatBubble(welcomeMsg, 'bot');
+}, 1000);
+
+function addChatBubble(text, who = 'bot', isLoading = false) {
+  const b = document.createElement('div');
+  b.className = `bubble ${who === 'bot' ? 'bot' : 'user'}${isLoading ? ' loading' : ''}`;
+  
+  if (isLoading) {
+    b.innerHTML = '<span>🤔 Thinking...</span>';
+    b.id = 'loadingBubble';
+  } else {
+    // Format the response with basic HTML for better readability
+    const formattedText = text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/\n\n/g, '<br><br>')
+      .replace(/\n/g, '<br>')
+      .replace(/- (.*?)(<br>|$)/g, '• $1$2');
+    
+    b.innerHTML = formattedText;
+  }
+  
+  chatMessages.appendChild(b);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  
+  return b;
+}
+
+function removeLoadingBubble() {
+  const loadingBubble = document.getElementById('loadingBubble');
+  if (loadingBubble) {
+    loadingBubble.remove();
+  }
+}
+
+async function sendMessage() {
+  const question = chatInput.value.trim();
+  if (!question) return;
+  
+  // Disable send button to prevent multiple requests
+  sendChatBtn.disabled = true;
+  chatInput.disabled = true;
+  
+  // Add user message
+  addChatBubble(question, 'user');
+  chatInput.value = '';
+  
+  // Add loading indicator
+  const loadingBubble = addChatBubble('', 'bot', true);
+  
+  try {
+    // Check if API key is configured
+    if (!geminiBot.apiKey) {
+      removeLoadingBubble();
+      const fallbackResponse = getFallbackResponse(question);
+      addChatBubble(fallbackResponse + '\n\n💡 For more personalized responses, please configure your Gemini API key above.', 'bot');
+      speak(fallbackResponse);
+      pushActivity('Asked AI (fallback): ' + question);
+      return;
+    }
+    
+    // Get response from Gemini
+    const response = await geminiBot.generateResponse(question);
+    
+    removeLoadingBubble();
+    addChatBubble(response, 'bot');
+    speak(response);
+    pushActivity('Asked AI (Gemini): ' + question);
+    
+  } catch (error) {
+    console.error('Chat error:', error);
+    removeLoadingBubble();
+    
+    // Fallback to local responses on error
+    const fallbackResponse = getFallbackResponse(question);
+    addChatBubble(`I'm having some connectivity issues right now. Here's some general guidance:\n\n${fallbackResponse}\n\n🔄 Please try your question again in a moment.`, 'bot');
+    speak(fallbackResponse);
+    pushActivity('AI service unavailable, used fallback: ' + question);
+    
+  } finally {
+    // Re-enable controls
+    sendChatBtn.disabled = false;
+    chatInput.disabled = false;
+    chatInput.focus();
+  }
+}
+
+function getFallbackResponse(question) {
+  const q = question.toLowerCase();
+  const currentLang = geminiBot.currentLanguage;
+  
+  // English responses
+  if (currentLang === 'en') {
+    if (q.includes('fever')) {
+      return 'For fever: Rest, stay hydrated, and consider paracetamol if needed. Consult a doctor if fever persists >3 days or is very high (>103°F/39.4°C).';
+    }
+    if (q.includes('cough')) {
+      return 'For cough: Try warm fluids, steam inhalation, honey (for adults/children >1yr). See a doctor if persistent, bloody, or with breathing difficulty.';
+    }
+    if (q.includes('headache')) {
+      return 'For headaches: Rest in a quiet, dark room, stay hydrated, consider over-the-counter pain relief. Seek immediate care for severe, sudden headaches.';
+    }
+    if (q.includes('diet') || q.includes('nutrition')) {
+      return 'Healthy diet tips: Eat balanced meals with fruits, vegetables, whole grains, lean protein. Limit processed foods, excess sugar, and salt. Stay hydrated.';
+    }
+    if (q.includes('exercise') || q.includes('fitness')) {
+      return 'Exercise guidelines: Aim for 150 minutes moderate activity weekly. Include cardio, strength training, and flexibility. Start gradually and listen to your body.';
+    }
+    return 'I can help with symptoms, diet advice, exercise tips, and finding healthcare. For specific medical concerns, please consult a healthcare professional.';
+  }
+  
+  // Hindi responses
+  if (currentLang === 'hi') {
+    if (q.includes('बुखार') || q.includes('fever')) {
+      return 'बुखार के लिए: आराम करें, पानी पिएं, और जरूरत पड़ने पर पैरासिटामोल लें। यदि बुखार 3 दिन से अधिक रहे या बहुत तेज हो तो डॉक्टर से मिलें।';
+    }
+    if (q.includes('खांसी') || q.includes('cough')) {
+      return 'खांसी के लिए: गर्म पानी पिएं, भाप लें, शहद का सेवन करें। यदि खांसी में खून आए या सांस लेने में तकलीफ हो तो डॉक्टर से मिलें।';
+    }
+    if (q.includes('सिरदर्द') || q.includes('headache')) {
+      return 'सिरदर्द के लिए: शांत और अंधेरे कमरे में आराम करें, पानी पिएं। तेज़ या अचानक सिरदर्द के लिए तुरंत डॉक्टर से मिलें।';
+    }
+    if (q.includes('आहार') || q.includes('diet')) {
+      return 'स्वस्थ आहार: फल, सब्जियां, साबुत अनाज, प्रोटीन लें। प्रोसेसड फूड, अधिक चीनी और नमक से बचें। पानी पिएं।';
+    }
+    return 'मैं लक्षणों, आहार सलाह, व्यायाम और स्वास्थ्य सेवा खोजने में मदद कर सकता हूं। गंभीर समस्याओं के लिए डॉक्टर से सलाह लें।';
+  }
+  
+  // For other Indian languages, provide basic response in Hindi with English
+  return 'मैं आपकी स्वास्थ्य संबंधी समस्याओं में मदद कर सकता हूं। गंभीर मामलों के लिए कृपया डॉक्टर से सलाह लें। / I can help with your health concerns. For serious issues, please consult a doctor.';
+}
+
+// Event listeners for chat
+sendChatBtn?.addEventListener('click', sendMessage);
+chatInput?.addEventListener('keydown', e => { 
+  if (e.key === 'Enter' && !e.shiftKey) { 
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+// Voice recognition
+let recognition = null;
+if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new Rec();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.onresult = (ev) => {
+    const txt = ev.results[0][0].transcript;
+    chatInput.value = txt;
+    sendMessage();
+  };
+  recognition.onerror = (e) => { console.warn('SpeechRec error', e); };
+}
+
+voiceRecBtn?.addEventListener('click', () => {
+  if (!recognition) {
+    alert('Speech recognition not supported in this browser.');
+    return;
+  }
+  recognition.start();
+  voiceRecBtn.textContent = '🎤 Listening...';
+  setTimeout(() => {
+    voiceRecBtn.textContent = '🎤';
+  }, 3000);
+});
+
+// Clear chat
+document.getElementById('clearChat')?.addEventListener('click', () => {
+  chatMessages.innerHTML = '';
+  geminiBot.clearHistory();
+  pushActivity('Cleared AI chat history');
+});
+
+/* ------------------------------
+   Upload & Analyze (demo)
+   ------------------------------ */
+const fileInput = document.getElementById('fileInput');
+const filePreview = document.getElementById('filePreview');
+const analyzeBtn2 = document.getElementById('analyzeBtn2');
+const analysisOutput = document.getElementById('analysisOutput');
+const reportCountEl = document.getElementById('report-count');
+let uploadedReports = JSON.parse(localStorage.getItem('uploadedReports') || '[]');
+
+function refreshReportCount(){
+  reportCountEl.textContent = uploadedReports.length;
+}
+refreshReportCount();
+
+fileInput?.addEventListener('change', async (ev) => {
+  const f = ev.target.files[0];
+  if(!f) return;
+  filePreview.textContent = `${f.name} — ${Math.round(f.size/1024)}KB`;
+  // For demo, store minimal metadata
+  uploadedReports.unshift({name: f.name, time: Date.now()});
+  localStorage.setItem('uploadedReports', JSON.stringify(uploadedReports));
+  refreshReportCount();
+  pushActivity('Uploaded report: ' + f.name);
+});
+
+analyzeBtn2?.addEventListener('click', async () => {
+  const file = fileInput.files[0];
+  if (!file) {
+    alert('Please select a file first');
+    return;
+  }
+
+  // Show loading
+  analysisOutput.innerHTML = '<div style="color:#6b7280;font-style:italic">🔍 Analyzing report...</div>';
+  
+  try {
+    // For demo: create sample suggestions based on file type
+    let suggestions = [];
+    const fileName = file.name.toLowerCase();
+    
+    if (fileName.includes('blood') || fileName.includes('lab')) {
+      suggestions = [
+        'Blood work analysis suggests monitoring cholesterol levels',
+        'Consider increasing omega-3 fatty acids in diet',
+        'Schedule follow-up in 3 months for lipid panel',
+        'Maintain regular exercise routine for cardiovascular health'
+      ];
+    } else if (fileName.includes('x-ray') || fileName.includes('scan')) {
+      suggestions = [
+        'Imaging results appear within normal ranges',
+        'Continue current treatment plan as prescribed',
+        'Follow up with specialist if symptoms persist',
+        'Maintain good posture and ergonomics'
+      ];
+    } else {
+      suggestions = [
+        'Report uploaded successfully for review',
+        'Maintain regular health monitoring',
+        'Follow prescribed medication schedule',
+        'Schedule routine check-up with healthcare provider'
+      ];
+    }
+    
+    // If Gemini API is available, try to get AI analysis
+    if (geminiBot.apiKey) {
+      try {
+        const aiAnalysis = await geminiBot.generateResponse(
+          `I've uploaded a health report file named "${file.name}". Can you provide general health guidance and suggestions for maintaining good health? Please focus on preventive care and lifestyle recommendations.`,
+          false
+        );
+        
+        analysisOutput.innerHTML = `
+          <div style="margin-bottom:12px">
+            <strong>🤖 AI Analysis:</strong>
+            <div style="background:#f8fafc;padding:12px;border-radius:8px;margin-top:6px;border-left:3px solid #06b6d4">${aiAnalysis}</div>
+          </div>
+          <div>
+            <strong>📋 General Recommendations:</strong>
+            <ul style="margin-top:6px">${suggestions.map(s => `<li>${s}</li>`).join('')}</ul>
+          </div>
+        `;
+      } catch (error) {
+        // Fallback to demo suggestions if AI fails
+        analysisOutput.innerHTML = `
+          <div style="margin-bottom:12px;color:#dc2626;font-size:13px">
+            ⚠️ AI analysis unavailable: ${error.message}
+          </div>
+          <div>
+            <strong>📋 General Recommendations:</strong>
+            <ul style="margin-top:6px">${suggestions.map(s => `<li>${s}</li>`).join('')}</ul>
+          </div>
+        `;
+      }
+    } else {
+      analysisOutput.innerHTML = `
+        <div style="margin-bottom:12px;color:#7c2d12;font-size:13px">
+          💡 Configure Gemini API for AI-powered analysis
+        </div>
+        <div>
+          <strong>📋 General Recommendations:</strong>
+          <ul style="margin-top:6px">${suggestions.map(s => `<li>${s}</li>`).join('')}</ul>
+        </div>
+      `;
+    }
+    
+    speak('Analysis complete. Suggestions populated.');
+    pushActivity('Analyzed uploaded report: ' + file.name);
+    
+  } catch (error) {
+    analysisOutput.innerHTML = `<div style="color:#dc2626">Error analyzing file: ${error.message}</div>`;
+  }
+});
+
+document.getElementById('clearFile')?.addEventListener('click', () => {
+  fileInput.value = '';
+  filePreview.textContent = 'No file selected';
+  analysisOutput.innerHTML = 'Upload a report to see key indicators, preventive actions, and dietary suggestions.';
+});
+
+/* ------------------------------
+   Hospital finder with Google Maps integration
+   ------------------------------ */
+let userLocation = null;
+const searchHospBtn = document.getElementById('searchHospBtn');
+const hospitalList = document.getElementById('hospitalList');
+const findNearbyBtn = document.getElementById('findNearbyBtn');
+const pharmacyBtn = document.getElementById('pharmacyBtn');
+const locationStatus = document.getElementById('locationStatus');
+const locationText = document.getElementById('locationText');
+
+// Sample hospitals with coordinates (for demo)
+const sampleHospitals = [
+  {
+    name:'KIMS Hospital', 
+    rating:4.6, 
+    address:'Kondapur, Hyderabad, Telangana', 
+    specialties:'General, Emergency, Cardiology',
+    lat: 17.4569, 
+    lng: 78.3677,
+    phone: '+91-40-4444-5555',
+    distance: '2.5 km'
+  },
+  {
+    name:'Apollo Hospital', 
+    rating:4.8, 
+    address:'Jubilee Hills, Hyderabad, Telangana', 
+    specialties:'Cardiology, Oncology, ICU',
+    lat: 17.4339, 
+    lng: 78.4118,
+    phone: '+91-40-2360-7777',
+    distance: '3.2 km'
+  },
+  {
+    name:'Yashoda Hospital', 
+    rating:4.3, 
+    address:'Somajiguda, Hyderabad, Telangana', 
+    specialties:'ENT, Pulmonology, Orthopedics',
+    lat: 17.4126, 
+    lng: 78.4713,
+    phone: '+91-40-2344-4444',
+    distance: '4.1 km'
+  },
+  {
+    name:'Continental Hospital', 
+    rating:4.5, 
+    address:'Gachibowli, Hyderabad, Telangana', 
+    specialties:'Neurology, Emergency, Multi-specialty',
+    lat: 17.4399, 
+    lng: 78.3489,
+    phone: '+91-40-6767-6767',
+    distance: '5.3 km'
+  },
+  {
+    name:'Care Hospital', 
+    rating:4.4, 
+    address:'Banjara Hills, Hyderabad, Telangana', 
+    specialties:'Gastroenterology, Urology, Emergency',
+    lat: 17.4065, 
+    lng: 78.4691,
+    phone: '+91-40-6135-6135',
+    distance: '3.8 km'
+  }
+];
+
+// Get user location
+function getUserLocation() {
+  if (!navigator.geolocation) {
+    alert('Geolocation is not supported by this browser.');
+    return;
+  }
+
+  locationStatus.style.display = 'block';
+  locationText.textContent = 'Getting your location...';
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      userLocation = {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude
+      };
+      locationText.textContent = `Location found: ${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}`;
+      pushActivity('Location accessed for hospital search');
+      
+      // Auto-search nearby hospitals
+      setTimeout(() => {
+        searchNearbyHospitals();
+      }, 1000);
+    },
+    (error) => {
+      let errorMsg = 'Unable to get your location. ';
+      switch(error.code) {
+        case error.PERMISSION_DENIED:
+          errorMsg += 'Location access denied by user.';
+          break;
+        case error.POSITION_UNAVAILABLE:
+          errorMsg += 'Location information unavailable.';
+          break;
+        case error.TIMEOUT:
+          errorMsg += 'Location request timed out.';
+          break;
+        default:
+          errorMsg += 'Unknown error occurred.';
+          break;
+      }
+      locationText.textContent = errorMsg;
+      alert(errorMsg + ' Showing sample hospitals instead.');
+      
+      // Show sample hospitals as fallback
+      displayHospitals(sampleHospitals, 'general');
+    }
+  );
+}
+
+// Calculate distance between two coordinates (Haversine formula)
+function calculateDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371; // Radius of Earth in kilometers
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLng/2) * Math.sin(dLng/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+// Search nearby hospitals
+function searchNearbyHospitals() {
+  if (!userLocation) {
+    getUserLocation();
+    return;
+  }
+
+  // Calculate distances and sort by proximity
+  const hospitalsWithDistance = sampleHospitals.map(hospital => {
+    const distance = calculateDistance(
+      userLocation.lat, userLocation.lng,
+      hospital.lat, hospital.lng
+    );
+    return {
+      ...hospital,
+      calculatedDistance: distance.toFixed(1) + ' km'
+    };
+  }).sort((a, b) => parseFloat(a.calculatedDistance) - parseFloat(b.calculatedDistance));
+
+  displayHospitals(hospitalsWithDistance, 'nearby');
+  pushActivity('Found nearby hospitals based on location');
+}
+
+// Display hospitals in the list
+function displayHospitals(hospitals, searchType) {
+  hospitalList.innerHTML = '';
+  
+  if (hospitals.length === 0) {
+    hospitalList.innerHTML = '<div class="muted">No hospitals found for your search.</div>';
+    return;
+  }
+
+  hospitals.forEach(hospital => {
+    const el = document.createElement('div');
+    el.className = 'hospital';
+    
+    const distance = hospital.calculatedDistance || hospital.distance;
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${hospital.lat},${hospital.lng}`;
+    const directionsUrl = userLocation 
+      ? `https://www.google.com/maps/dir/${userLocation.lat},${userLocation.lng}/${hospital.lat},${hospital.lng}`
+      : `https://www.google.com/maps/search/${encodeURIComponent(hospital.name + ' ' + hospital.address)}`;
+
+    el.innerHTML = `
+      <div style="flex: 1">
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px">
+          <strong style="font-size: 16px">${hospital.name}</strong>
+          <span class="rating">★ ${hospital.rating}</span>
+        </div>
+        <div class="muted" style="font-size: 13px; margin-bottom: 6px">
+          ${hospital.specialties} • ${hospital.address}
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px">
+          <span style="background: #e0f2fe; color: #0c4a6e; padding: 2px 6px; border-radius: 4px; font-size: 12px">
+            📍 ${distance}
+          </span>
+          <span style="color: #059669; font-size: 13px">📞 ${hospital.phone}</span>
+        </div>
+        <div class="hospital-actions">
+          <a href="${mapsUrl}" target="_blank">🗺️ View on Maps</a>
+          <a href="${directionsUrl}" target="_blank">🧭 Get Directions</a>
+          <a href="tel:${hospital.phone}" style="background: #dcfce7; color: #166534">📞 Call</a>
+        </div>
+      </div>
+    `;
+    
+    hospitalList.appendChild(el);
+  });
+
+  speak(`Found ${hospitals.length} hospitals ${searchType === 'nearby' ? 'near you' : 'matching your search'}`);
+}
+
+// Search hospitals by issue/specialty
+function searchHospitalsByIssue(issue) {
+  const filteredHospitals = sampleHospitals.filter(hospital => 
+    hospital.specialties.toLowerCase().includes(issue.toLowerCase()) ||
+    hospital.name.toLowerCase().includes(issue.toLowerCase())
+  );
+  
+  if (filteredHospitals.length === 0) {
+    // If no specific match, show all hospitals
+    displayHospitals(sampleHospitals, 'general');
+  } else {
+    displayHospitals(filteredHospitals, issue);
+  }
+  
+  pushActivity('Searched hospitals for: ' + issue);
+}
+
+// Event listeners
+findNearbyBtn?.addEventListener('click', () => {
+  getUserLocation();
+});
+
+searchHospBtn?.addEventListener('click', () => {
+  const issue = document.getElementById('issueInput').value.trim() || 'general';
+  searchHospitalsByIssue(issue);
+});
+
+// Apollo Pharmacy integration
+pharmacyBtn?.addEventListener('click', () => {
+  const apolloUrl = 'https://www.apollopharmacy.in/';
+  window.open(apolloUrl, '_blank');
+  pushActivity('Opened Apollo Pharmacy website');
+  speak('Opening Apollo Pharmacy for online medicine ordering');
+});
+
+/* ------------------------------
+   Reminders (localStorage + Notification API)
+   ------------------------------ */
+const addRemBtn = document.getElementById('addRemBtn');
+const remList = document.getElementById('remList');
+let reminders = JSON.parse(localStorage.getItem('healthReminders') || '[]');
+
+function renderReminders(){
+  remList.innerHTML = '';
+  if(reminders.length === 0){
+    remList.innerHTML = '<div class="muted">No reminders set</div>'; 
+    return;
+  }
+  reminders.forEach((r, idx) => {
+    const d = document.createElement('div'); 
+    d.className='rem-item';
+    d.innerHTML = `<div><strong>${r.name}</strong><div class="muted" style="font-size:13px">${r.time}</div></div>
+                   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+                     <button class="ghost" data-delete="${idx}">Delete</button>
+                     <small class="muted">${r.enabled ? 'Enabled' : 'Disabled'}</small>
+                   </div>`;
+    remList.appendChild(d);
+  });
+}
+renderReminders();
+
+addRemBtn?.addEventListener('click', () => {
+  const name = document.getElementById('medName').value.trim();
+  const time = document.getElementById('medTime').value;
+  if(!name || !time) return alert('Enter medicine name and time');
+  reminders.push({name, time, enabled:true, id:Date.now()});
+  localStorage.setItem('healthReminders', JSON.stringify(reminders));
+  renderReminders();
+  scheduleReminderNotification({name, time});
+  pushActivity('Set reminder: ' + name + ' at ' + time);
+  speak('Reminder set for ' + name + ' at ' + time);
+  document.getElementById('medName').value=''; 
+  document.getElementById('medTime').value='';
+});
+
+// delete reminder (event delegation)
+remList?.addEventListener('click', (e) => {
+  const del = e.target.closest('[data-delete]');
+  if(!del) return;
+  const idx = Number(del.dataset.delete);
+  reminders.splice(idx,1);
+  localStorage.setItem('healthReminders', JSON.stringify(reminders));
+  renderReminders();
+});
+
+// request notification permission
+document.getElementById('requestNotif')?.addEventListener('click', async () => {
+  if(!('Notification' in window)) return alert('Notifications not supported');
+  const perm = await Notification.requestPermission();
+  alert('Notification permission: ' + perm);
+});
+
+/* schedule notifications: in-demo simple checking every minute */
+function scheduleReminderNotification(rem){
+  // This demo will not schedule OS level alarms; instead we'll check periodically in-page
+  // Save already done; notifications handled by interval below.
+}
+
+// periodic check every 30s to fire reminders
+setInterval(() => {
+  const now = new Date();
+  const hhmm = now.toTimeString().slice(0,5);
+  reminders.forEach(r => {
+    if(r.enabled && r.time === hhmm && !r._notifiedToday){
+      // show browser notification
+      if(Notification && Notification.permission === 'granted'){
+        new Notification('Medicine Reminder', {
+          body: `${r.name} — time to take your medicine.`,
+          icon: 'https://cdn-icons-png.flaticon.com/512/883/883356.png'
+        });
+      } else {
+        // fallback speak
+        speak(`Reminder: ${r.name}. It's time to take your medicine.`);
+      }
+      pushActivity('Reminder triggered: ' + r.name);
+      r._notifiedToday = true;
+    }
+    // reset _notifiedToday at midnight
+    if(hhmm === '00:00') r._notifiedToday = false;
+  });
+}, 30000);
+
+/* ------------------------------
+   Profile management (localStorage)
+   ------------------------------ */
+const profile = JSON.parse(localStorage.getItem('healthProfile') || JSON.stringify({
+  name:'John Doe', 
+  age:28, 
+  blood:'O+', 
+  conditions:'Diabetes, Hypertension', 
+  email:'john.doe@example.com'
+}));
+
+function fillProfileUI(){
+  document.getElementById('profName').textContent = profile.name;
+  document.getElementById('profAge').textContent = profile.age;
+  document.getElementById('profBlood').textContent = profile.blood;
+  document.getElementById('profCond').textContent = profile.conditions;
+  document.getElementById('profEmail').textContent = profile.email;
+}
+fillProfileUI();
+
+document.getElementById('editProfileBtn')?.addEventListener('click', () => {
+  document.getElementById('profileModal').style.display = 'flex';
+  document.getElementById('mName').value = profile.name;
+  document.getElementById('mAge').value = profile.age;
+  document.getElementById('mBlood').value = profile.blood;
+  document.getElementById('mCond').value = profile.conditions;
+  document.getElementById('mEmail').value = profile.email;
+});
+
+document.getElementById('cancelProfile')?.addEventListener('click', ()=> {
+  document.getElementById('profileModal').style.display='none';
+});
+
+document.getElementById('saveProfile')?.addEventListener('click', ()=> {
+  profile.name = document.getElementById('mName').value || profile.name;
+  profile.age = document.getElementById('mAge').value || profile.age;
+  profile.blood = document.getElementById('mBlood').value || profile.blood;
+  profile.conditions = document.getElementById('mCond').value || profile.conditions;
+  profile.email = document.getElementById('mEmail').value || profile.email;
+  localStorage.setItem('healthProfile', JSON.stringify(profile));
+  fillProfileUI();
+  document.getElementById('profileModal').style.display='none';
+  pushActivity('Profile updated');
+});
+
+/* ------------------------------
+   Dashboard button actions
+   ------------------------------ */
+document.getElementById('btn-enable-alerts')?.addEventListener('click', () => {
+  if(!navigator.geolocation) return alert('Geolocation not supported');
+  navigator.geolocation.getCurrentPosition((pos) => {
+    // Demo alert logic (replace with weather/outbreak API)
+    const m = new Date().getMonth() + 1;
+    if([6,7,8,9].includes(m)){
+      const msg = 'Local alert: Increased risk of vector-borne diseases. Remove standing water, use repellents.';
+      alert(msg);
+      pushActivity('Local alert: vector-borne risk');
+    } else {
+      alert('No immediate climate-linked alerts for your location.');
+    }
+  }, () => alert('Location permission required for local alerts'));
+});
+
+/* ------------------------------
+   Initialization
+   ------------------------------ */
+showView('dashboard');
+
+// Load stored activity (optional)
+const storedActs = JSON.parse(localStorage.getItem('healthActivity') || '[]');
+storedActs.slice(0, 10).forEach(a => {
+  const item = document.createElement('div');
+  item.className = 'activity-item';
+  item.textContent = a;
+  activityList.appendChild(item);
+});
+
+// Welcome message
+setTimeout(() => {
+  if (activityList.children.length <= 1) {
+    pushActivity('Welcome to HealthAI! Start by exploring the features.');
+    
+    // Add initial chat message if API is not configured
+    if (!geminiBot.apiKey) {
+      setTimeout(() => {
+        addChatBubble('👋 Welcome to HealthAI! I can help with health questions, symptoms, and wellness advice.\n\n💡 For the best experience, please configure your Gemini API key above for AI-powered responses.\n\nTry asking me about:\n• Symptoms and basic remedies\n• Diet and nutrition advice\n• Exercise recommendations\n• Finding nearby hospitals', 'bot');
+      }, 2000);
+    } else {
+      // If API is configured, send a welcome message through Gemini
+      setTimeout(async () => {
+        try {
+          const welcomeResponse = await geminiBot.generateResponse(
+            'Welcome me to a health AI assistant. Keep it brief and mention that you can help with symptoms, diet advice, exercise tips, and finding healthcare.',
+            false
+          );
+          addChatBubble(welcomeResponse, 'bot');
+          speak(welcomeResponse);
+        } catch (error) {
+          addChatBubble('👋 Welcome to HealthAI! I\'m here to help with your health questions. Feel free to ask about symptoms, diet, exercise, or finding healthcare nearby.', 'bot');
+        }
+      }, 2000);
+    }
+  }
+}, 1000);
+
+// Auto-save activity to localStorage periodically
+setInterval(() => {
+  const activities = Array.from(activityList.children).map(item => item.textContent);
+  localStorage.setItem('healthActivity', JSON.stringify(activities.slice(0, 50))); // Keep last 50
+}, 30000); // Save every 30 seconds
+
+// Add helpful keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  // Alt + C to focus chat input
+  if (e.altKey && e.key === 'c') {
+    e.preventDefault();
+    showView('ai-chat');
+    setTimeout(() => chatInput?.focus(), 100);
+  }
+  
+  // Alt + H to go to hospitals
+  if (e.altKey && e.key === 'h') {
+    e.preventDefault();
+    showView('hospitals');
+  }
+  
+  // Alt + D to go to dashboard
+  if (e.altKey && e.key === 'd') {
+    e.preventDefault();
+    showView('dashboard');
+  }
+});
+
+// Add service worker for better offline experience (optional)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    // You can register a service worker here for offline functionality
+    console.log('HealthAI loaded successfully');
+  });
+}
+
+// Enhanced error handling for network issues
+window.addEventListener('online', () => {
+  pushActivity('Internet connection restored');
+  showApiStatus('Connection restored -  AI available', 'success');
+});
+
+window.addEventListener('offline', () => {
+  pushActivity('Internet connection lost - using offline features');
+  showApiStatus('Offline mode - Limited AI functionality', 'error');
+});
+
+// Add context menu for quick actions (right-click functionality)
+document.addEventListener('contextmenu', (e) => {
+  // You can add custom context menu here if needed
+});
+
+console.log('🏥 HealthAI Dashboard loaded successfully!');
+console.log('💡 Quick shortcuts: Alt+C (Chat), Alt+H (Hospitals), Alt+D (Dashboard)');
+
+</script>
+</body>
+</html>
